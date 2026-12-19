@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eng Amer Karim — ورشة | طربيزة نجارة بالليل</title>
+<style>
+:root{--bg:#0b0908;--ink:#f3ead9;--mut:#b3a48c;--acc:#d9a45c;--line:#2a221b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Segoe UI",Tahoma,sans-serif;line-height:1.7}
+header{position:sticky;top:0;z-index:9;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 18px;background:rgba(11,9,8,.94);border-bottom:1px solid var(--line);backdrop-filter:blur(6px)}
+.brand{font-weight:700}.brand small{display:block;font-weight:400;color:var(--mut);font-size:12px}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav a{color:var(--ink);text-decoration:none;font-size:14px;padding:6px 11px;border-radius:999px;border:1px solid transparent}
+nav a:hover{border-color:var(--acc);color:var(--acc)}
+main{max-width:1080px;margin:0 auto;padding:18px}
+section{margin:26px 0}
+h1{font-size:clamp(26px,5vw,42px);margin:8px 0 6px}
+h2{font-size:20px;margin:0 0 10px;color:var(--acc)}
+p.lead{color:var(--mut);margin:0 0 14px;max-width:62ch}
+.stage{position:relative;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#120e0b}
+canvas#bench{display:block;width:100%;height:auto;touch-action:none;cursor:grab}
+.hud{position:absolute;inset-inline:0;bottom:0;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:8px}
+.hud span{background:rgba(18,14,11,.86);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;color:var(--mut)}
+.hud b{color:var(--ink)}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+button{font:inherit;cursor:pointer;border-radius:999px;padding:8px 16px;border:1px solid var(--acc);background:transparent;color:var(--acc)}
+button:hover{background:var(--acc);color:#1a1208}
+.log{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:280px;overflow:auto}
+.log li{display:flex;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:10px;padding:7px 12px;font-size:14px;color:var(--mut)}
+.log li b{color:var(--ink)}
+.about{color:var(--mut);max-width:66ch}
+footer{border-top:1px solid var(--line);color:var(--mut);font-size:13px;padding:18px;text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Eng Amer Karim<small>ورشة — نجارة بالليل</small></div>
+  <nav><a href="#bench-sec">الطربيزة</a><a href="#state-sec">الملخص</a><a href="#log-sec">السجل</a><a href="#about-sec">عن الموقع</a></nav>
+</header>
+<main>
+<section id="bench-sec">
+  <h1>ورشة</h1>
+  <p class="lead">طربيزة نجارة في أوضة هادية بالليل، عليها لوح خشب ومسامير ومطرقة. اسحب المطرقة وسيبها فوق المسمار — كل ضربة بتدخّله شوية. Esc يطفي النور.</p>
+  <div class="stage">
+    <canvas id="bench"></canvas>
+    <div class="hud"><span>ضربات: <b id="hudStrikes" data-v="0">0</b></span><span>مسامير خلصت: <b id="hudDone" data-v="0">0</b></span><span>من <b id="hudTotal" data-v="0">0</b></span><span>آخر مسمار: <b id="hudLast" data-v="0">0</b></span><span>النور: <b id="hudLamp">شغال</b></span></div>
+  </div>
+  <div class="row"><button id="btnReset">مسامير جديدة</button><button id="btnLamp">النور</button></div>
+</section>
+<section id="state-sec">
+  <h2>الملخص</h2>
+  <p class="lead">كل مسمار محتاج ٤ ضربات بالظبط عشان يدخل لآخره.</p>
+  <p class="lead">ضربات <b id="stateStrikes">0</b> — مسامير خلصت <b id="stateDone">0</b> من <b id="stateTotal">0</b>.</p>
+</section>
+<section id="log-sec"><h2>السجل</h2><ul class="log" id="logList"></ul></section>
+<section id="about-sec"><h2>عن الموقع</h2><p class="about">الضربة بتتحسب بس لو المطرقة نزلت على راس المسمار. المسمار بيدخل جوه الخشب شوية مع كل ضربة، ولما يخلص بيتسجل في السجل بعدد ضرباته. العداد فوق والسجل بيتقروا من نفس الحالة.</p></section>
+</main>
+<footer>Eng Amer Karim — صُنع بالليل</footer>
+<script>
+window.__errs=[];window.addEventListener("error",function(e){window.__errs.push(String(e.message));});
+(function(){
+var cv=document.getElementById("bench"),S=cv.getContext("2d");
+var W=900,H=560;cv.width=W;cv.height=H;
+
+var TABLE={x:W*0.10,y:H*0.66,w:W*0.80,h:H*0.07};
+var BOARD={x:W*0.30,y:H*0.58,w:W*0.46,h:H*0.08};
+var NEED=4;
+var nails=[], strikes=0, done=0, log=[], lastNail=0, lampOn=true;
+var hammer={x:W*0.74,y:H*0.42}, dragging=false, dragPos=null;
+
+function setup(){
+  nails=[];
+  var xs=[0.34,0.52,0.70];
+  for(var i=0;i<3;i++){ nails.push({x:BOARD.x+BOARD.w*xs[i],y:BOARD.y+BOARD.h*0.42,hit:0,finished:false}); }
+  strikes=0;done=0;log=[];lastNail=0;
+}
+setup();
+
+function drawScene(){
+  var wg=S.createLinearGradient(0,0,0,H);
+  wg.addColorStop(0,"#251c14");wg.addColorStop(0.62,"#181110");wg.addColorStop(1,"#0d0907");
+  S.fillStyle=wg;S.fillRect(0,0,W,H);
+  S.strokeStyle="rgba(255,220,170,.035)";S.lineWidth=2;
+  for(var i=0;i<24;i++){var x=i*W/24;S.beginPath();S.moveTo(x,0);S.lineTo(x,H*0.80);S.stroke();}
+  var fg=S.createLinearGradient(0,H*0.80,0,H);
+  fg.addColorStop(0,"#2a1c12");fg.addColorStop(1,"#0a0705");
+  S.fillStyle=fg;S.fillRect(0,H*0.80,W,H*0.20);
+  /* lamp */
+  var lx=W*0.86,ly=H*0.10;
+  S.strokeStyle="#2c211a";S.lineWidth=3;S.beginPath();S.moveTo(lx,0);S.lineTo(lx,ly);S.stroke();
+  var shg=S.createLinearGradient(lx-44,0,lx+44,0);
+  shg.addColorStop(0,"#241a12");shg.addColorStop(0.45,"#5c4430");shg.addColorStop(1,"#241a12");
+  S.fillStyle=shg;S.beginPath();S.moveTo(lx-44,ly+28);S.lineTo(lx+44,ly+28);S.lineTo(lx+20,ly-2);S.lineTo(lx-20,ly-2);S.closePath();S.fill();
+  if(lampOn){
+    var lg=S.createRadialGradient(lx,ly+30,6,lx,ly+30,W*0.48);
+    lg.addColorStop(0,"rgba(255,208,140,.26)");lg.addColorStop(0.5,"rgba(255,190,110,.09)");lg.addColorStop(1,"rgba(255,190,110,0)");
+    S.fillStyle=lg;S.beginPath();S.moveTo(lx-20,ly+28);S.lineTo(lx+20,ly+28);S.lineTo(lx+W*0.16,H);S.lineTo(lx-W*0.44,H);S.closePath();S.fill();
+    S.fillStyle="#ffe7b8";S.beginPath();S.ellipse(lx,ly+27,17,6,0,0,6.284);S.fill();
+  }
+  /* table shadow + top */
+  S.fillStyle="rgba(0,0,0,.45)";
+  S.beginPath();S.ellipse(W*0.5,H*0.86,W*0.42,H*0.03,0,0,6.284);S.fill();
+  S.fillStyle="#33200f";
+  S.fillRect(TABLE.x+40,TABLE.y+TABLE.h,20,H*0.18);
+  S.fillRect(TABLE.x+TABLE.w-60,TABLE.y+TABLE.h,20,H*0.18);
+  var tg=S.createLinearGradient(0,TABLE.y,0,TABLE.y+TABLE.h);
+  tg.addColorStop(0,"#6b4a2a");tg.addColorStop(0.5,"#543820");tg.addColorStop(1,"#33200f");
+  S.fillStyle=tg;S.fillRect(TABLE.x,TABLE.y,TABLE.w,TABLE.h);
+  S.fillStyle="rgba(255,230,190,.14)";S.fillRect(TABLE.x,TABLE.y,TABLE.w,3);
+  /* sawdust */
+  for(var d=0;d<40;d++){
+    var dx=TABLE.x+((d*137)%TABLE.w), dy=TABLE.y+4+((d*53)%(TABLE.h-6));
+    S.fillStyle="rgba(220,190,140,.10)";S.fillRect(dx,dy,2,1.4);
+  }
+  /* board */
+  var bg=S.createLinearGradient(BOARD.x,0,BOARD.x+BOARD.w,0);
+  bg.addColorStop(0,"#8a6236");bg.addColorStop(0.5,"#6b4a2a");bg.addColorStop(1,"#4a3119");
+  S.fillStyle=bg;S.fillRect(BOARD.x,BOARD.y,BOARD.w,BOARD.h);
+  S.strokeStyle="rgba(20,12,6,.6)";S.lineWidth=2;S.strokeRect(BOARD.x,BOARD.y,BOARD.w,BOARD.h);
+  S.strokeStyle="rgba(255,225,180,.08)";S.lineWidth=1.2;
+  for(var g2=1;g2<4;g2++){var gy=BOARD.y+g2*(BOARD.h/4);S.beginPath();S.moveTo(BOARD.x+4,gy);S.lineTo(BOARD.x+BOARD.w-4,gy);S.stroke();}
+  /* nails */
+  for(var n=0;n<nails.length;n++){
+    var nl=nails[n];
+    var pct=nl.hit/NEED;
+    var top=nl.y-pct*(BOARD.h*0.42);
+    S.fillStyle="rgba(0,0,0,.35)";S.beginPath();S.ellipse(nl.x,nl.y+3,9,3,0,0,6.284);S.fill();
+    S.strokeStyle="#8d96a8";S.lineWidth=4;
+    S.beginPath();S.moveTo(nl.x,top);S.lineTo(nl.x,nl.y+2);S.stroke();
+    S.fillStyle="#c8d0dc";S.beginPath();S.ellipse(nl.x,top,6,3,0,0,6.284);S.fill();
+    if(nl.finished){ S.fillStyle="rgba(255,215,150,.55)";S.font="11px Tahoma";S.textAlign="center";S.fillText("ثابت",nl.x,nl.y-BOARD.h*0.5);S.textAlign="start"; }
+  }
+  /* hammer */
+  var hx=dragging&&dragPos?dragPos.x:hammer.x, hy=dragging&&dragPos?dragPos.y:hammer.y;
+  S.fillStyle="rgba(0,0,0,.35)";
+  S.beginPath();S.ellipse(hx+14,hy+40,26,8,0,0,6.284);S.fill();
+  S.strokeStyle="#8a6236";S.lineWidth=8;S.lineCap="round";
+  S.beginPath();S.moveTo(hx+8,hy-4);S.lineTo(hx+34,hy+40);S.stroke();
+  S.fillStyle="#9aa3b5";
+  S.fillRect(hx-26,hy-16,44,20);
+  S.fillStyle="#c8d0dc";S.fillRect(hx-26,hy-16,44,6);
+  S.strokeStyle="rgba(20,24,30,.7)";S.lineWidth=2;S.strokeRect(hx-26,hy-16,44,20);
+  S.fillStyle="#6b7480";S.fillRect(hx-30,hy-12,6,14);
+}
+
+function render(){
+  try{ drawScene(); }catch(e){ window.__errs.push("draw:"+e.message); }
+  var hs=document.getElementById("hudStrikes");
+  hs.textContent=strikes;hs.setAttribute("data-v",String(strikes));
+  var hd=document.getElementById("hudDone");
+  hd.textContent=done;hd.setAttribute("data-v",String(done));
+  var ht=document.getElementById("hudTotal");
+  ht.textContent=nails.length;ht.setAttribute("data-v",String(nails.length));
+  var hl=document.getElementById("hudLast");
+  hl.textContent=lastNail;hl.setAttribute("data-v",String(lastNail));
+  document.getElementById("hudLamp").textContent=lampOn?"شغال":"مطفي";
+  document.getElementById("stateStrikes").textContent=strikes;
+  document.getElementById("stateDone").textContent=done;
+  document.getElementById("stateTotal").textContent=nails.length;
+  var lg=document.getElementById("logList");
+  lg.innerHTML="";
+  for(var j=log.length-1;j>=0;j--){
+    var li=document.createElement("li");
+    var a=document.createElement("b");a.textContent="مسمار "+log[j].n;
+    var b=document.createElement("span");b.textContent=log[j].hits+" ضربة";
+    li.appendChild(a);li.appendChild(b);lg.appendChild(li);
+  }
+}
+
+var AC=null;
+function bang(){
+  try{
+    AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+    var t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();
+    o.type="square";o.frequency.setValueAtTime(880,t);
+    o.frequency.exponentialRampToValueAtTime(220,t+0.08);
+    g.gain.setValueAtTime(0.09,t);
+    g.gain.exponentialRampToValueAtTime(0.001,t+0.14);
+    o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+0.15);
+  }catch(e){ window.__errs.push("audio:"+e.message); }
+}
+
+function toCanvas(e){
+  var r=cv.getBoundingClientRect();
+  return [(e.clientX-r.left)*(W/r.width),(e.clientY-r.top)*(H/r.height)];
+}
+cv.addEventListener("pointerdown",function(e){
+  var p=toCanvas(e);
+  dragging=true;dragPos={x:p[0]-8,y:p[1]+4};
+  try{cv.setPointerCapture(e.pointerId);}catch(err){}
+  render();
+});
+cv.addEventListener("pointermove",function(e){
+  if(!dragging) return;
+  var p=toCanvas(e);dragPos={x:p[0]-8,y:p[1]+4};render();
+});
+cv.addEventListener("pointerup",function(e){
+  if(!dragging) return;
+  var p=toCanvas(e);dragging=false;dragPos=null;
+  var headX=p[0]-8, headY=p[1]-2;
+  for(var n=0;n<nails.length;n++){
+    var nl=nails[n];
+    if(nl.finished) continue;
+    if(Math.abs(headX-nl.x)<26 && Math.abs(headY-(nl.y-14))<34){
+      nl.hit++; strikes++;
+      bang();
+      if(nl.hit>=NEED){ nl.finished=true; done++; lastNail=nl.hit; log.push({n:n+1,hits:nl.hit}); }
+      break;
+    }
+  }
+  render();
+});
+cv.addEventListener("pointercancel",function(){dragging=false;dragPos=null;render();});
+window.addEventListener("keydown",function(e){ if(e.key==="Escape"){ lampOn=!lampOn; render(); } });
+document.getElementById("btnReset").addEventListener("click",function(){ setup(); render(); });
+document.getElementById("btnLamp").addEventListener("click",function(){lampOn=!lampOn;render();});
+
+window.__warsha={state:function(){
+  return {strikes:strikes,
+    hudStrikes:+document.getElementById("hudStrikes").getAttribute("data-v"),
+    done:done,hudDone:+document.getElementById("hudDone").getAttribute("data-v"),
+    total:nails.length,
+    lastNail:lastNail,hudLast:+document.getElementById("hudLast").getAttribute("data-v"),
+    logRows:document.querySelectorAll("#logList li").length,
+    stateStrikes:+document.getElementById("stateStrikes").textContent,
+    hits:nails.map(function(n){return n.hit;}),need:NEED,lampOn:lampOn};
+}};
+render();
+})();
+</script>
+</body>
+</html>
